@@ -303,6 +303,131 @@ class SalesController extends Controller
     }
 
 
+    public function updateSale(Request $request)
+    {
+        $requestData = $request->json()->all();
+        $validator = Validator::make($requestData, [
+            'sale_id' => 'required|uuid|exists:sales,id',
+            'items' => 'required|array|min:1',
+            'items.*.id' => 'required|uuid|exists:sale_items,id',
+            'items.*.quantity' => 'required|integer|min:0',
+            'items.*.price' => 'required|numeric|min:0',
+        ], [
+            'sale_id.required' => 'معرف الفاتورة مطلوب',
+            'sale_id.exists' => 'الفاتورة غير موجودة',
+            'items.required' => 'عناصر الفاتورة مطلوبة',
+            'items.array' => 'عناصر الفاتورة يجب أن تكون مصفوفة',
+            'items.min' => 'يجب إرسال عنصر واحد على الأقل',
+            'items.*.id.required' => 'معرف عنصر الفاتورة مطلوب',
+            'items.*.id.exists' => 'عنصر الفاتورة غير موجود',
+            'items.*.quantity.required' => 'الكمية مطلوبة',
+            'items.*.quantity.integer' => 'الكمية يجب أن تكون عدداً صحيحاً',
+            'items.*.price.required' => 'السعر مطلوب',
+            'items.*.price.numeric' => 'السعر يجب أن يكون رقماً',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->send_response(400, "حصل خطأ في المدخلات", $validator->errors(), []);
+        }
+
+        return DB::transaction(function () use ($requestData) {
+            $sale = Sales::where('id', $requestData['sale_id'])
+                ->where('user_id', auth()->id())
+                ->lockForUpdate()
+                ->first();
+
+            if (!$sale) {
+                return $this->send_response(400, 'الفاتورة غير موجودة', [], []);
+            }
+            if ((int) $sale->retrieve === 1) {
+                return $this->send_response(400, 'لا يمكن تعديل فاتورة راجعة بالكامل', [], []);
+            }
+            if ((int) $sale->sale_type === 1) {
+                return $this->send_response(400, 'لا يمكن تعديل فاتورة آجلة من هنا', [], []);
+            }
+
+            $ids = collect($requestData['items'])->pluck('id');
+            if ($ids->count() !== $ids->unique()->count()) {
+                return $this->send_response(400, 'تكرار في عناصر الفاتورة', [], []);
+            }
+
+            foreach ($requestData['items'] as $row) {
+                $saleItem = Sale_items::where('id', $row['id'])
+                    ->where('sale_id', $sale->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$saleItem) {
+                    return $this->send_response(400, 'أحد عناصر الفاتورة غير تابع لهذه الفاتورة', [], []);
+                }
+
+                $newQty = (int) $row['quantity'];
+                $newPrice = (float) $row['price'];
+                $returned = (int) $saleItem->returned_quantity;
+
+                if ($newQty < $returned) {
+                    return $this->send_response(400, 'الكمية لا يمكن أن تكون أقل من الكمية المسترجعة', [], []);
+                }
+
+                $item = Items::where('id', $saleItem->item_id)->lockForUpdate()->first();
+                if (!$item) {
+                    return $this->send_response(400, 'عنصر المخزون غير موجود', [], []);
+                }
+
+                if ($newQty === 0) {
+                    if ($returned > 0) {
+                        return $this->send_response(400, 'لا يمكن حذف عنصر عليه استرجاع', [], []);
+                    }
+                    $item->quantity += $saleItem->quantity;
+                    $item->status = 'available';
+                    $item->save();
+                    $saleItem->delete();
+                    continue;
+                }
+
+                $delta = $newQty - (int) $saleItem->quantity;
+                if ($delta > 0) {
+                    if ($item->quantity < $delta) {
+                        return $this->send_response(400, 'الكمية المطلوبة أكبر من المتاحة لأحد العناصر', [], []);
+                    }
+                    $item->quantity -= $delta;
+                    if ($item->quantity == 0) {
+                        $item->status = 'sold_out';
+                    }
+                    $item->save();
+                } elseif ($delta < 0) {
+                    $item->quantity += abs($delta);
+                    $item->status = 'available';
+                    $item->save();
+                }
+
+                $saleItem->quantity = $newQty;
+                $saleItem->price = $newPrice;
+                $saleItem->save();
+            }
+
+            $sale->load('sale_items');
+            $total = $sale->sale_items->sum(function ($line) {
+                return $line->price * ($line->quantity - $line->returned_quantity);
+            });
+            $allReturned = $sale->sale_items->isEmpty()
+                || $sale->sale_items->every(function ($line) {
+                    return $line->returned_quantity >= $line->quantity;
+                });
+
+            $sale->total = $allReturned ? 0 : $total;
+            $sale->retrieve = $allReturned ? 1 : 0;
+            $sale->save();
+
+            return $this->send_response(
+                200,
+                'تم تعديل الفاتورة بنجاح',
+                [],
+                Sales::with(['sale_items'])->find($sale->id)
+            );
+        });
+    }
+
     public function retrieveItem(Request $request)
     {
         $requestData = $request->json()->all();

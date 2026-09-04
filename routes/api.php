@@ -8,6 +8,7 @@ use App\Http\Controllers\DozensController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\DebtorUsersController;
+use App\Http\Controllers\BackupController;
 
 Route::post("login", [UserController::class, "login"]);
 
@@ -36,6 +37,7 @@ Route::middleware(['auth:api'])->group(function () {
         Route::get('get_sales', 'getSales');
         Route::get('get_sales_delivery', 'getSalesDelivery');
         Route::post('add_sales', 'addSales');
+        Route::post('update_sale', 'updateSale');
         Route::post('change_type_delivery', 'changeTypeDelivery');
         Route::post('retrieve_all_items', 'retrieveAllItems');
         Route::post('retrieve_item', 'retrieveItem');
@@ -50,6 +52,13 @@ Route::middleware(['auth:api'])->group(function () {
     Route::controller(StatisticsController::class)->group(function () {
         Route::get('get_statistics', 'getStatistics');
         Route::get('get_range_sales_statistics', 'getRangeSalesStatistics');
+    });
+
+    Route::controller(BackupController::class)->group(function () {
+        Route::get('backup/status', 'status');
+        Route::post('backup/settings', 'saveSettings');
+        Route::post('backup/run', 'run');
+        Route::post('backup/restore', 'restore');
     });
 
     Route::controller(DebtorUsersController::class)->group(function () {
