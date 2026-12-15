@@ -10,6 +10,16 @@ class Sales extends Model
 {
       use HasFactory;
     use Uuids;
+
+    // أنواع البيع (sale_type)
+    public const CASH = 0;
+    public const CREDIT = 1;
+    public const DELIVERY = 2;
+
+    // حالة التوصيل (sale_type_delivery)
+    public const IN_DELIVERY = 0;
+    public const DELIVERED = 1;
+
     protected $guarded = [];
     protected $appends = ['partial_return'];
 
@@ -58,5 +68,10 @@ class Sales extends Model
     public function debtorUser()
     {
         return $this->belongsTo(DebtorUsers::class, 'debtor_user_id', 'id');
+    }
+
+    public function saleReturns()
+    {
+        return $this->hasMany(SaleReturn::class, 'sale_id', 'id');
     }
 }

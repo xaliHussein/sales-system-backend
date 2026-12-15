@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\BusinessException;
 use App\Services\BackupService;
 use App\Traits\SendResponse;
 use Illuminate\Http\Request;
@@ -61,9 +62,15 @@ class BackupController extends Controller
                 file_get_contents($file->getRealPath()),
                 $file->getClientOriginalName()
             );
+
             return $this->send_response(200, 'تم اعتماد النسخة الاحتياطية بنجاح. أعد تسجيل الدخول إن طُلب منك.', [], $backup->status());
-        } catch (\Throwable $e) {
+        } catch (BusinessException $e) {
             return $this->send_response(400, 'فشل استعادة النسخة: '.$e->getMessage(), [], []);
+        } catch (\Throwable $e) {
+            // نص خطأ القاعدة أو الملفات يكشف بنيتها ولا يفيد من في المحل، فمكانه سجل الأعطال.
+            report($e);
+
+            return $this->send_response(400, 'فشل استعادة النسخة بسبب عطل في الخادم. حاول مرة أخرى، وإن تكرر فأبلغ المسؤول عن النظام.', [], []);
         }
     }
 
@@ -74,9 +81,12 @@ class BackupController extends Controller
             $message = $result['fallback']
                 ? 'تم النسخ على القرص المحلي لأن الفلاش غير متصل'
                 : 'تم إنشاء نسخة احتياطية بنجاح';
+
             return $this->send_response(200, $message, [], $backup->status());
         } catch (\Throwable $e) {
-            return $this->send_response(400, 'فشل النسخ الاحتياطي: '.$e->getMessage(), [], []);
+            report($e);
+
+            return $this->send_response(400, 'فشل النسخ الاحتياطي. تأكد أن في القرص أو الفلاش مساحة كافية ثم حاول مرة أخرى، وإن تكرر فأبلغ المسؤول عن النظام.', [], []);
         }
     }
 }

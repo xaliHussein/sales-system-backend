@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Laravel\Passport\AccessToken;
 
 class UserController extends Controller
 {
@@ -75,6 +76,21 @@ class UserController extends Controller
         } else {
             return $this->send_response(400, "ادخلت اسم مستخدم او كلمة مرور غير صحيحة", [], null, null);
         }
+    }
+
+    /**
+     * يُبطل رمز هذا الجهاز وحده على الخادم، فلا يُقبل بعدها ولو بقي محفوظاً في مكان ما. رموز الأجهزة الأخرى تبقى.
+     * المحظور يُخرج بحذف رموزه كلها (docs/modules/auth.md).
+     */
+    public function logout(Request $request)
+    {
+        // رمز Bearer وحده يُبطل. رمز الكوكي (TransientToken) لا يستعمله النظام، ولا يُحفظ ليُبطل
+        $token = $request->user()->token();
+        if ($token instanceof AccessToken) {
+            $token->revoke();
+        }
+
+        return $this->send_response(200, 'تم تسجيل الخروج', [], []);
     }
 
     public function addUsers(Request $request)

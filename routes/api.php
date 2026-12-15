@@ -9,10 +9,15 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\DebtorUsersController;
 use App\Http\Controllers\BackupController;
+use App\Http\Controllers\CustomersController;
+use App\Http\Controllers\CustomerStatementController;
+use App\Http\Controllers\SalesReportController;
 
 Route::post("login", [UserController::class, "login"]);
 
 Route::middleware(['auth:api'])->group(function () {
+
+    Route::post('logout', [UserController::class, 'logout']);
 
     Route::middleware('Admin')->group(function () {
 
@@ -31,6 +36,7 @@ Route::middleware(['auth:api'])->group(function () {
         Route::post('add_product_dozen', 'addProductDozen');
         Route::post('delete_product', 'deleteDozenProduct');
         Route::post('edit_product', 'editDozenProduct');
+        Route::get('get_dozen', 'showDozen');
     });
 
     Route::controller(SalesController::class)->group(function () {
@@ -43,6 +49,7 @@ Route::middleware(['auth:api'])->group(function () {
         Route::post('retrieve_item', 'retrieveItem');
         Route::post('change_sale_type', 'changeSaleType');
         Route::post('add_info_customer', 'addInfoCustomer');
+        Route::post('set_sale_customer', 'setSaleCustomer');
     });
 
     Route::controller(ProductController::class)->group(function () {
@@ -74,6 +81,21 @@ Route::middleware(['auth:api'])->group(function () {
         Route::post('get_invoice_to_print', 'getInvoiceToPrint');
         Route::post('add_payment', 'addGeneralPayment');
         Route::post('change_debit_type', 'changeDebitType');
+    });
+
+    Route::controller(CustomersController::class)->group(function () {
+        Route::get('get_customers', 'getCustomers');
+        Route::get('search_customers', 'searchCustomers');
+    });
+
+    Route::controller(CustomerStatementController::class)->group(function () {
+        Route::get('get_customer_statement', 'getCustomerStatement');
+        Route::get('export_customer_statement', 'exportCustomerStatement');
+    });
+
+    Route::controller(SalesReportController::class)->group(function () {
+        Route::get('sales_report', 'index');
+        Route::get('export_sales_report', 'export');
     });
 
 });
