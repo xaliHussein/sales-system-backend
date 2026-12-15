@@ -1,0 +1,10 @@
+# ما لا يدخل خريطة المعرفة (graphify): الاعتماديات، والواجهة المبنية المرفوعة، وملفات التشغيل.
+vendor/
+node_modules/
+public/
+storage/
+bootstrap/cache/
+graphify-out/
+composer.phar
+composer.lock
+.rnd
