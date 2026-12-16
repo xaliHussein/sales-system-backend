@@ -12,8 +12,14 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CustomersController;
 use App\Http\Controllers\CustomerStatementController;
 use App\Http\Controllers\SalesReportController;
+use App\Http\Controllers\QzController;
+use App\Http\Controllers\PosStateController;
 
 Route::post("login", [UserController::class, "login"]);
+Route::get('qz/certificate', [QzController::class, 'certificate']);
+Route::match(['get', 'post'], 'qz/sign', [QzController::class, 'sign']);
+Route::get('pos/state', [PosStateController::class, 'show']);
+Route::post('pos/state', [PosStateController::class, 'save']);
 
 Route::middleware(['auth:api'])->group(function () {
 
